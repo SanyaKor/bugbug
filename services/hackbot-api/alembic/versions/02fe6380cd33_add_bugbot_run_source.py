@@ -1,4 +1,4 @@
-"""Add bugbot run source
+"""Add bugbot run source.
 
 Revision ID: 02fe6380cd33
 Revises: d2e6b8f4a1c9
