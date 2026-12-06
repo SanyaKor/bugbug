@@ -306,7 +306,7 @@ _SOURCE_LABELS = {
     Source.phabricator: "Phabricator",
     Source.github: "GitHub",
     Source.slack: "Slack",
-    Source.bugbot: "Bugbot",
+    Source.bugbot: "BugBot",
 }
 
 
