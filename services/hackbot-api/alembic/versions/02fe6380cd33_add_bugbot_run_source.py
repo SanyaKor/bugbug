@@ -23,4 +23,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-     """Downgrade schema."""
+    """Downgrade schema."""
