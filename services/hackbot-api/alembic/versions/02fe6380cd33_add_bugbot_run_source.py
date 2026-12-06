@@ -23,5 +23,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Prevent rollback of the added enum value."""
-    raise NotImplementedError("Removing the bugbot source requires a data migration")
+     """Downgrade schema."""
