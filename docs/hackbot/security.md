@@ -34,7 +34,7 @@ recorded-actions path instead. **Per-execution env overrides target the `agent` 
 name**, which is what stops a run's inputs from reaching or altering the broker's
 environment.
 
-Today `bug-fix`, `build-repair`, `frontend-triage`, `autowebcompat-repro`,
+Today `bug-fix`, `build-repair`, `frontend-triage`, `gecko-triage`, `autowebcompat-repro`,
 `autowebcompat-diagnosis` and `uplift-resolve` run a broker.
 `test-repair` reaches an MCP server via an injected `BUGZILLA_MCP_URL` instead, and
 `test-plan-generator` needs no credentialed reads at all. The invariant holds in every case:
@@ -48,17 +48,25 @@ short-lived access token, so none needs a static key in the container.
 The runtime fetches that token from the GCP metadata server, writes it to a private file the
 SDK reads, and keeps refreshing it in the background — Google tokens outlive neither a long
 run nor a single exchange, so the file has to stay fresh for the whole run
-([hackbot_runtime/anthropic_wif.py](../../libs/hackbot-runtime/hackbot_runtime/anthropic_wif.py)).
+([hackbot_runtime/wif.py](../../libs/hackbot-runtime/hackbot_runtime/wif.py)).
+Weave also caches the W&B access token past the point W&B accepts it, so each refresh drops
+that cache too.
 
 Federation is enabled by the presence of `ANTHROPIC_FEDERATION_RULE_ID`. An
 `ANTHROPIC_API_KEY` set _alongside_ it is refused with an error, because the key would take
-precedence and silently shadow federation.
+precedence and silently shadow federation. The token's audience defaults to
+`https://api.anthropic.com` and can be overridden with `ANTHROPIC_AUDIENCE`.
 
-OpenAI federation is enabled by the presence of `OPENAI_FEDERATION_RULE_ID`
-([hackbot_runtime/openai_wif.py](../../libs/hackbot-runtime/hackbot_runtime/openai_wif.py)),
-which exposes the token through `OPENAI_IDENTITY_TOKEN_FILE`. The token's audience defaults
-to `https://api.openai.com/v1` and can be overridden with `OPENAI_WIF_AUDIENCE`. Here
-WIF has precedence over an `OPENAI_API_KEY`, so a leftover key only logs a warning.
+OpenAI federation is enabled by the presence of `OPENAI_FEDERATION_RULE_ID`, which exposes
+the token through `OPENAI_IDENTITY_TOKEN_FILE`. The token's audience defaults to
+`https://api.openai.com/v1` and can be overridden with `OPENAI_WIF_AUDIENCE`. Here WIF has
+precedence over an `OPENAI_API_KEY`, so a leftover key only logs a warning.
+
+otari, the gateway `dataset-eval`'s open-model harnesses use, federates the same way when
+`OTARI_FEDERATION_RULE_ID` is set. Those harnesses read a static key once, so they reach
+otari through a local proxy that exchanges the identity token and puts a fresh access token
+on every request
+([otari_wif.py](../../agents/dataset-eval/hackbot_agents/dataset_eval/prompt_executor/harnesses/otari_wif.py)).
 
 ## The signed upload policy
 

@@ -151,7 +151,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox",
         "Sidebar",
-        "#p10y-bots",
+        "#core-x-frontend-bots",
         trees=("browser/components/sidebar/",),
         owns=("browser/components/sidebar/",),
         notes=(
@@ -216,7 +216,7 @@ TRIAGE_SCOPE = (
         ),
     ),
     # Site Permissions and Data Sanitization are triaged by the same team, so they share a
-    # channel, the way the installer and the updater do below.
+    # channel.
     ScopedComponent(
         "Toolkit",
         "Data Sanitization",
@@ -273,7 +273,7 @@ TRIAGE_SCOPE = (
             "shutdownhang from a reporter who has clear-on-shutdown enabled localizes "
             "here rather than in the crash reporter.\n\n"
             "**Coverage is good, so an empty `relevant_tests` is almost always wrong "
-            "here** -- the opposite of Installer. 23 files in "
+            "here**. 23 files in "
             "`browser/base/content/test/sanitize/`, 39 under "
             "`toolkit/components/cleardata/tests/` across xpcshell, browser and "
             "marionette, and `browser/modules/test/unit/test_Sanitizer_interrupted_v2.js` "
@@ -707,7 +707,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "QR",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -766,7 +766,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "Experimentation and Telemetry",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -840,7 +840,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "Logins",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -914,7 +914,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "Onboarding",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -979,7 +979,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "Privacy",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -1053,7 +1053,7 @@ TRIAGE_SCOPE = (
     ScopedComponent(
         "Firefox for Android",
         "Settings",
-        "#android-activation-and-trust",
+        "#android-activation-and-trust-triage",
         trees=(
             "mobile/android/fenix/",
             "mobile/android/android-components/",
@@ -1324,51 +1324,6 @@ TRIAGE_SCOPE = (
             "`browser/components/aiwindow/models/` alongside this component. Triage the "
             "bug under the component it was filed in and say where the code turned out to "
             "be; do not retitle or re-scope it to match."
-        ),
-    ),
-    # The installer and the updater are triaged by the same team, so two components
-    # share a channel. Keying by product-and-component rather than by channel is what
-    # lets them, without either one having to know about the other.
-    ScopedComponent(
-        "Toolkit",
-        "Application Update",
-        "#installer-updater-bug-triage",
-        trees=(
-            "toolkit/mozapps/update/",
-            "toolkit/components/maintenanceservice/",
-        ),
-        # The maintenance service is a separate tree, and the notes send the agent there.
-        owns=(
-            "toolkit/mozapps/update/",
-            "toolkit/components/maintenanceservice/",
-        ),
-        notes=(
-            "The layers the docs above describe write **separate** logs -- "
-            "`update.log`, `update-elevated.log`, and the maintenance service's own "
-            "`maintenanceservice.log`, the last from outside this tree "
-            "(`toolkit/components/maintenanceservice/`). A reporter attaches whichever "
-            "one they found, so check which log you are reading before trusting it to "
-            "describe the failure, and say which layer you localized to: a status code "
-            "from the updater binary is not a bug in the service that invoked it."
-        ),
-    ),
-    ScopedComponent(
-        "Firefox",
-        "Installer",
-        "#installer-updater-bug-triage",
-        trees=("browser/installer/",),
-        owns=("browser/installer/",),
-        notes=(
-            "The docs above list the installers; the triage question is which one the "
-            "reporter ran, because they share almost no code. Note also that not all of "
-            "it is NSIS: the stub's progress UI is HTML driven by JS in "
-            "`browser/installer/windows/nsis/content/`, so a bug about that screen's "
-            "text, layout, or high-contrast handling is localized there rather than in a "
-            "`.nsi`. Coverage is thin and specific: one xpcshell test drives the "
-            "**stub** only, and nothing exercises the full installer or the uninstaller. "
-            "So for most Installer bugs an empty `relevant_tests` is the correct answer; "
-            "say the area is uncovered rather than leaving the reader to wonder whether "
-            "you looked."
         ),
     ),
     # Password Manager and about:logins are triaged by the same team, and about:logins is a

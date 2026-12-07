@@ -63,6 +63,15 @@ def test_agents_without_a_deploy_table_are_left_out(tmp_path: Path) -> None:
     assert list(manifest.load_configs(tmp_path)) == ["deployed"]
 
 
+def test_no_agent_can_be_called_all(tmp_path: Path) -> None:
+    (tmp_path / "all").mkdir()
+    (tmp_path / "all" / "hackbot.toml").write_text(
+        '[deploy]\nruntime = "cloud_run_job"\ncpu = "1"\nmemory = "2Gi"\n'
+    )
+    with pytest.raises(manifest.ManifestError, match="'all'"):
+        manifest.load_configs(tmp_path)
+
+
 def test_an_invalid_table_names_the_file(tmp_path: Path) -> None:
     (tmp_path / "typo").mkdir()
     path = tmp_path / "typo" / "hackbot.toml"
@@ -275,3 +284,19 @@ def _regenerate_with(
 ) -> tuple[dict, Change]:
     generated, changes = build_manifest({"a": cfg}, previous, **kw)  # type: ignore[arg-type]
     return generated["agents"]["a"], changes["a"]
+
+
+def test_package_versions(tmp_path: Path) -> None:
+    for name, content in (("agents/a", "0.3.1\n"), ("services/ui", "1.2.0")):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / "VERSION").write_text(content)
+    (tmp_path / "services" / "none").mkdir(parents=True)
+    (tmp_path / "services" / "two").mkdir(parents=True)
+    (tmp_path / "services" / "two" / "VERSION").write_text("1.0\n2.0\n")
+
+    assert manifest.package_version(tmp_path, "agents/a") == "0.3.1"
+    assert manifest.package_version(tmp_path, "services/ui") == "1.2.0"
+    with pytest.raises(manifest.ManifestError, match="no VERSION file"):
+        manifest.package_version(tmp_path, "services/none")
+    with pytest.raises(manifest.ManifestError, match="one version"):
+        manifest.package_version(tmp_path, "services/two")

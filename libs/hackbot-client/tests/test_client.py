@@ -8,7 +8,10 @@ from hackbot_client import (
     HackbotAPIError,
     HackbotClient,
     HackbotInvalidResponseError,
+    Identity,
+    IdentityProvider,
     RunStatus,
+    Source,
 )
 from hackbot_client import client as client_module
 
@@ -24,6 +27,28 @@ def _client(**kwargs) -> HackbotClient:
     return HackbotClient(**defaults)
 
 
+async def test_context_manager_closes_client():
+    client = _client()
+
+    async with client as entered:
+        assert entered is client
+        assert not client._http.is_closed
+
+    assert client._http.is_closed
+
+
+async def test_context_manager_closes_client_on_error():
+    client = _client()
+    error = ValueError("Something went wrong")
+
+    with pytest.raises(ValueError) as exc_info:
+        async with client:
+            raise error
+
+    assert exc_info.value is error
+    assert client._http.is_closed
+
+
 def _capture_post(monkeypatch, response: httpx.Response) -> dict:
     """Stub httpx.AsyncClient to answer with ``response`` and capture the call."""
     captured: dict = {}
@@ -31,12 +56,10 @@ def _capture_post(monkeypatch, response: httpx.Response) -> dict:
     class _FakeAsyncClient:
         def __init__(self, timeout=None):
             captured["timeout"] = timeout
+            captured["instances"] = captured.get("instances", 0) + 1
 
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
+        async def aclose(self):
+            captured["closed"] = True
 
         async def post(self, url, json=None, headers=None, params=None):
             captured.update(url=url, json=json, headers=headers, params=params)
@@ -86,6 +109,7 @@ async def test_trigger_run_posts_inputs_and_returns_typed_reference(monkeypatch)
     assert run.is_new is True
     assert captured == {
         "timeout": 30.0,
+        "instances": 1,
         "url": "https://hackbot.example/agents/bug-fix/runs",
         "json": {"bug_id": 1234},
         "headers": {
@@ -109,6 +133,35 @@ async def test_trigger_run_omits_attribution_when_not_provided(monkeypatch):
     await _client().trigger_run("bug-fix", {"bug_id": 1234})
 
     assert captured["headers"] == {"X-API-Key": "secret"}
+
+
+async def test_trigger_run_sends_who_triggered_the_run_and_from_where(monkeypatch):
+    captured = _capture_post(
+        monkeypatch,
+        httpx.Response(
+            201,
+            json={"run_id": RUN_ID, "agent": "bug-fix", "status": "pending"},
+        ),
+    )
+
+    await _client().trigger_run(
+        "bug-fix",
+        {"bug_id": 1234},
+        source=Source.bugzilla,
+        identity=Identity(
+            identity_provider=IdentityProvider.bugzilla,
+            user_id="560562",
+            username="josé",
+        ),
+    )
+
+    assert captured["headers"] == {
+        "X-API-Key": "secret",
+        "Hackbot-Source": "bugzilla",
+        "Hackbot-Requester-Identity-Provider": "bugzilla",
+        "Hackbot-Requester-Id": "560562",
+        "Hackbot-Requester-Username": "jos%C3%A9",
+    }
 
 
 async def test_trigger_run_raises_for_http_errors(monkeypatch):
@@ -181,6 +234,18 @@ async def test_trigger_run_sends_the_dedupe_key_as_a_query_parameter(monkeypatch
     )
 
     assert captured["params"] == {"dedupe_key": "push:autoland:abc123"}
+
+
+async def test_one_client_reuses_a_single_http_client(monkeypatch):
+    captured = _capture_post(monkeypatch, httpx.Response(200, json=[]))
+
+    client = _client()
+    await client.apply_actions(RUN_ID)
+    await client.apply_actions(RUN_ID)
+    await client.close()
+
+    assert captured["instances"] == 1
+    assert captured["closed"] is True
 
 
 async def test_apply_actions_posts_to_the_runs_apply_endpoint(monkeypatch):

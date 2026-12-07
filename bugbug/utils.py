@@ -25,17 +25,12 @@ import botocore
 import dateutil.parser
 import libmozdata
 import lmdb
-import numpy as np
 import psutil
 import requests
-import scipy
 import taskcluster
 import tenacity
 import zstandard
 from requests.packages.urllib3.util.retry import Retry
-from sklearn.base import BaseEstimator, TransformerMixin
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OrdinalEncoder
 
 from bugbug import get_bugbug_version
 
@@ -67,60 +62,12 @@ def numpy_to_dict(array):
 
 
 def to_array(val):
+    import scipy.sparse
+
     if isinstance(val, scipy.sparse.csr_matrix):
         return val.toarray()
 
     return val
-
-
-class StructuredColumnTransformer(ColumnTransformer):
-    def _hstack(self, Xs, n_samples):
-        result = super()._hstack(Xs, n_samples=n_samples)
-
-        transformer_names = (name for name, transformer, column in self.transformers_)
-        types = []
-        for f, transformer_name in zip(Xs, transformer_names):
-            types.append((transformer_name, result.dtype, (f.shape[1],)))
-
-        return result.view(np.dtype(types))
-
-
-class DictExtractor(BaseEstimator, TransformerMixin):
-    def __init__(self, key):
-        self.key = key
-
-    def fit(self, x, y=None):
-        return self
-
-    def transform(self, data):
-        return np.array([elem[self.key] for elem in data]).reshape(-1, 1)
-
-
-class MergeText(BaseEstimator, TransformerMixin):
-    def __init__(self, cols):
-        self.cols = cols
-
-    def fit(self, X, y=None):
-        return self
-
-    def transform(self, X):
-        return X[self.cols].apply(lambda row: " ".join(row), axis=1)
-
-
-class MissingOrdinalEncoder(OrdinalEncoder):
-    """Ordinal encoder that ignores missing values encountered after training.
-
-    Workaround for issue: scikit-learn/scikit-learn#11997
-    """
-
-    def fit(self, X, y=None):
-        self._categories = self.categories
-        self._fit(X, handle_unknown="ignore")
-        return self
-
-    def transform(self, X):
-        X_int, _ = self._transform(X, handle_unknown="ignore")
-        return X_int.astype(self.dtype, copy=False)
 
 
 def get_taskcluster_options() -> dict:
@@ -598,6 +545,12 @@ def setup_libmozdata():
     os.environ["LIBMOZDATA_CFG_USER-AGENT_NAME"] = get_user_agent()
 
 
+def setup_mozci():
+    from mozci import config
+
+    config.set(user_agent=get_user_agent())
+
+
 @tenacity.retry(
     stop=tenacity.stop_after_attempt(7),
     wait=tenacity.wait_exponential(multiplier=2, min=2),
@@ -709,3 +662,19 @@ def git2hg(hash: str) -> str:
     r = get_session("lando").get(f"https://lando.moz.tools/api/git2hg/firefox/{hash}")
     r.raise_for_status()
     return r.json()["hg_hash"]
+
+
+def get_github_try_task_config(repo: str, rev: str, token: str | None = None) -> dict:
+    """Get the try_task_config.json of a revision of a GitHub repository (e.g. "mozilla-firefox/firefox-dev").
+
+    The request is authenticated with `token`, if any, e.g. for private repositories.
+    """
+    headers = {"User-Agent": get_user_agent()}
+    if token:
+        headers["Authorization"] = f"token {token}"
+    r = get_session("github").get(
+        f"https://raw.githubusercontent.com/{repo}/{rev}/try_task_config.json",
+        headers=headers,
+    )
+    r.raise_for_status()
+    return r.json()

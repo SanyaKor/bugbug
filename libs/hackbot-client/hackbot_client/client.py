@@ -2,7 +2,9 @@
 
 import asyncio
 from collections.abc import Mapping
-from typing import Any
+from types import TracebackType
+from typing import Any, Self
+from urllib.parse import quote
 from uuid import UUID
 
 import httpx
@@ -11,7 +13,12 @@ from google.auth.transport import requests as google_requests
 from google.oauth2 import service_account
 from pydantic import ValidationError
 
-from hackbot_client.models import ApplyActionsResponse, TriggeredRun
+from hackbot_client.models import (
+    ApplyActionsResponse,
+    Identity,
+    Source,
+    TriggeredRun,
+)
 
 
 class HackbotAPIError(Exception):
@@ -48,8 +55,22 @@ class HackbotClient:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._key_file = key_file
-        self._timeout_seconds = timeout_seconds
+        self._http = httpx.AsyncClient(timeout=timeout_seconds)
         self._credentials: credentials.Credentials | None = None
+
+    async def close(self) -> None:
+        await self._http.aclose()
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        await self.close()
 
     def _refresh_credentials(self) -> None:
         request = google_requests.Request()
@@ -87,8 +108,13 @@ class HackbotClient:
         *,
         on_behalf_of: str | None = None,
         dedupe_key: str | None = None,
+        source: Source | None = None,
+        identity: Identity | None = None,
     ) -> TriggeredRun:
         """Create an agent run and return the API's typed run reference.
+
+        `source` is where the run was triggered from, and `identity` is the
+        person who triggered it.
 
         `dedupe_key` keys the work the run does, and a key belongs to one run
         for good: repeated triggers carrying it are no-ops, answered with the
@@ -98,18 +124,28 @@ class HackbotClient:
         if on_behalf_of is not None:
             headers["X-On-Behalf-Of"] = on_behalf_of
 
+        if source is not None:
+            headers["Hackbot-Source"] = source.value
+        if identity is not None:
+            headers["Hackbot-Requester-Identity-Provider"] = (
+                identity.identity_provider.value
+            )
+            headers["Hackbot-Requester-Id"] = identity.user_id
+            if identity.username is not None:
+                # Headers are ASCII-only, so the name is percent-encoded.
+                headers["Hackbot-Requester-Username"] = quote(identity.username)
+
         params = {} if dedupe_key is None else {"dedupe_key": dedupe_key}
 
-        async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
-            try:
-                response = await client.post(
-                    f"{self._base_url}/agents/{agent_name}/runs",
-                    json=dict(inputs),
-                    headers=headers,
-                    params=params,
-                )
-            except httpx.HTTPError as exc:
-                raise HackbotAPIError(f"Hackbot API request failed: {exc}") from exc
+        try:
+            response = await self._http.post(
+                f"{self._base_url}/agents/{agent_name}/runs",
+                json=dict(inputs),
+                headers=headers,
+                params=params,
+            )
+        except httpx.HTTPError as exc:
+            raise HackbotAPIError(f"Hackbot API request failed: {exc}") from exc
 
         if not response.is_success:
             raise HackbotAPIError(
@@ -148,14 +184,13 @@ class HackbotClient:
         Idempotent, because the API skips rows already marked applied: calling
         this on a run whose actions all landed is a no-op.
         """
-        async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
-            try:
-                response = await client.post(
-                    f"{self._base_url}/runs/{run_id}/actions/apply",
-                    headers=await self._get_headers(),
-                )
-            except httpx.HTTPError as exc:
-                raise HackbotAPIError(f"Hackbot API request failed: {exc}") from exc
+        try:
+            response = await self._http.post(
+                f"{self._base_url}/runs/{run_id}/actions/apply",
+                headers=await self._get_headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise HackbotAPIError(f"Hackbot API request failed: {exc}") from exc
 
         if not response.is_success:
             raise HackbotAPIError(

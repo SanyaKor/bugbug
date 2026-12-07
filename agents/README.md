@@ -116,7 +116,7 @@ From **`hackbot-runtime`**:
   to stdout and your log (call `reporter.header(...)` per work item, `reporter.message(msg)` per message).
 - `from hackbot_runtime.actions.claude_sdk import actions_server_for` — gives you
   `(recorder, mcp_server)` so write-actions get recorded into `summary.json` rather than
-  silently mutating the world.
+  silently mutating the world. `hackbot_runtime.actions.mcp_server` has the same for Codex.
 
 Your actual **tools** (the things the model can call) come from **`agent-tools`**, each behind
 its own extra (`[bugzilla]`, `[firefox]`):
@@ -131,6 +131,20 @@ server = build_sdk_server("bugzilla", BugzillaContext(client=...), bugzilla.TOOL
 From there, you assemble your own `ClaudeAgentOptions` and drive the `ClaudeSDKClient` loop —
 that part stays in your hands, where you want it.
 
+For a Codex agent, use the MCP server adapter ([mcp-server]). Start a local tool server and give Codex its address so it can call your tools:
+
+```python
+from agent_tools import bugzilla
+from agent_tools.mcp_server import build_mcp_server, serve
+from hackbot_runtime.codex import mcp_servers_config
+
+server = build_mcp_server("bugzilla", BugzillaContext(client=...), bugzilla.TOOLS)
+async with serve(server) as url:
+    thread = await codex.thread_start(config=mcp_servers_config({"bugzilla": url}))
+```
+
+Then use the `AsyncCodex` thread to send prompts and handle response.
+
 ## Creating your own agent
 
 1. **Copy `bug-fix/`** as your starting point. Rename the folder, the distribution name in
@@ -143,5 +157,18 @@ that part stays in your hands, where you want it.
    `input_schema`). Env vars are derived from your schema automatically (`bug_id` → `BUG_ID`),
    so there's no `build_env` to write — put deploy-time constants like broker URLs in the Job's
    static env instead.
+
+## Handing off to another agent
+
+An agent can pass its work on to another one once it succeeds, as `test-repair` does to
+`test-repair-fix`:
+
+- **Parent:** call `allow_agents(ctx.actions, ["<agent>"])`, give the model the
+  `agents.start_run` action, publish what the next agent needs, and add `agents.start_run`
+  to its `always_apply_actions` in [agents.py](../services/hackbot-api/app/agents.py).
+- **Child:** declare a `parent_run_id` input and read the parent's artifacts from
+  `ctx.parent_artifacts_dir`. Locally, pass `PARENT_RUN_ID=<parent run id>`.
+
+See [actions.md](../docs/hackbot/actions.md#chaining-agents) for details.
 
 And that's the whole recipe: one folder, one schema, one registry line. Welcome aboard!

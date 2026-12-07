@@ -26,7 +26,7 @@ and the channel each reports to:
 | Component                                                       | Reports to                                 |
 | --------------------------------------------------------------- | ------------------------------------------ |
 | `Firefox :: New Tab Page`                                       | `#hnt-dev-triage`                          |
-| `Firefox :: Sidebar`                                            | `#p10y-bots`                               |
+| `Firefox :: Sidebar`                                            | `#core-x-frontend-bots`                    |
 | `Firefox :: Site Permissions`                                   | `#privacy-team-automation`                 |
 | `Toolkit :: Data Sanitization`                                  | `#privacy-team-automation`                 |
 | `Firefox :: Settings UI`                                        | `#fx-recomp-bots`                          |
@@ -39,8 +39,6 @@ and the channel each reports to:
 | `Firefox for Android :: History`                                | `#firefox-android-dev-info`                |
 | `Firefox for Android :: Toolbar`                                | `#firefox-android-dev-info`                |
 | `Firefox for Android :: Homepage`                               | `#firefox-android-dev-info`                |
-| `Toolkit :: Application Update`                                 | `#installer-updater-bug-triage`            |
-| `Firefox :: Installer`                                          | `#installer-updater-bug-triage`            |
 | `Firefox :: General`                                            | `#fx-toolkit-general-triage-notifications` |
 | `Toolkit :: General`                                            | `#fx-toolkit-general-triage-notifications` |
 | `Firefox :: Untriaged`                                          | `#fx-toolkit-general-triage-notifications` |
@@ -50,12 +48,12 @@ and the channel each reports to:
 | `Firefox for Android :: Downloads`                              | `#firefox-android-dev-info`                |
 | `Firefox for Android :: Tabs`                                   | `#firefox-android-dev-info`                |
 | `Firefox for Android :: Translations`                           | `#firefox-android-dev-info`                |
-| `Firefox for Android :: Experimentation and Telemetry`          | `#android-activation-and-trust`            |
-| `Firefox for Android :: Logins`                                 | `#android-activation-and-trust`            |
-| `Firefox for Android :: Onboarding`                             | `#android-activation-and-trust`            |
-| `Firefox for Android :: Privacy`                                | `#android-activation-and-trust`            |
-| `Firefox for Android :: QR`                                     | `#android-activation-and-trust`            |
-| `Firefox for Android :: Settings`                               | `#android-activation-and-trust`            |
+| `Firefox for Android :: Experimentation and Telemetry`          | `#android-activation-and-trust-triage`     |
+| `Firefox for Android :: Logins`                                 | `#android-activation-and-trust-triage`     |
+| `Firefox for Android :: Onboarding`                             | `#android-activation-and-trust-triage`     |
+| `Firefox for Android :: Privacy`                                | `#android-activation-and-trust-triage`     |
+| `Firefox for Android :: QR`                                     | `#android-activation-and-trust-triage`     |
+| `Firefox for Android :: Settings`                               | `#android-activation-and-trust-triage`     |
 | `Firefox Build System :: Android Studio and Gradle Integration` | `#android-pie`                             |
 | `DevTools :: about:debugging`                                   | `#devtools-triage`                         |
 | `DevTools :: Application Panel`                                 | `#devtools-triage`                         |
@@ -92,30 +90,20 @@ component is documented in its `SPHINX_TREES` declarations, so `docs.py` runs on
 `Toolkit :: Data Sanitization` is the one entry that also says which directory to search,
 via `doc_trees`, because its article is registered by another component's `moz.build`; the
 registration there is still read from the tree. That is what
-replaced the `rules/areas/` directory: eight hand-written files restating structure that
-`toolkit/mozapps/update/docs/`, `browser/installer/windows/docs/`,
+replaced the `rules/areas/` directory: hand-written files restating structure that
 `extensions/permissions/docs/`, `toolkit/components/ipprotection/docs/` and the rest
 already document, and that drifted from them. What the docs cannot carry survives as a
 `notes` string on each entry: which of two similar things a bug is about, what a symptom
 in one layer means about another, and whether the area is tested at all.
 
-Install and update bugs are the odd ones out: they arrive as a failure with an
-error code and an `update.log` or installer log, usually with no steps to
-reproduce and no screenshot. That is the normal shape of a bug in that area, so
-`frontend-triage.md` says so explicitly — otherwise the ruleset's papercut
-framing reads as a reason to skip them. `severity-assessment.md` starts them at
-S2 rather than the S3 a papercut would get, since a user who cannot update is
-left on an unpatched build with no in-product workaround.
-
-IP Protection has the same S2 floor, for the same reason: turning the VPN off is
-not a workaround for it not working. It carries one extra instruction, because the
+IP Protection starts at S2 rather than the S3 a papercut would get: turning the VPN off
+is not a workaround for it not working. It carries one extra instruction, because the
 distinction does not survive a bug report — state merely _displayed_ wrong is a UI
 bug, while state actually wrong means traffic is unproxied and belongs above S2.
 
 Poor fits: crashes, hangs, assertions and sanitizer reports (those belong to
-[`bug-fix`](../bug-fix/)) — note that "the installer failed" is not a crash
-report — anything outside user-facing Firefox, and bugs whose fix can only be
-judged by _seeing_ the rendered result.
+[`bug-fix`](../bug-fix/)), anything outside user-facing Firefox, and bugs whose fix
+can only be judged by _seeing_ the rendered result.
 
 The `scoping.md` ruleset runs first and filters out non-defects, tracking/`meta`
 bugs and intermittent test failures with a short note instead of an invented fix
@@ -293,8 +281,7 @@ sends a New Tab Page run to `#hnt-dev-triage`.
 Four things about that which are not obvious from reading the registry:
 
 - **The key is the component, not the team**, so two components may share a channel, as
-  the installer and the updater do and as site permissions and data sanitization do,
-  without either knowing about the other.
+  site permissions and data sanitization do, without either knowing about the other.
 - **There is deliberately no default channel**, since posting one team's triage into
   another team's channel is worse than silence.
 - **`TRIAGE_SCOPE` is narrower than what the agent will triage.** It is the routing
@@ -324,9 +311,9 @@ notifies. The run page shows the failed action.
 
 - **`rules/`** is the main behavior dial. `scoping.md` decides what gets skipped;
   `frontend-triage.md` sets comment content and the confidence thresholds for
-  recording an action. The agent globs the directory and reads only what it judges
-  relevant, so new `.md` files extend it — see `rules/README.md` for how to author
-  one. Neither file lists components; `TRIAGE_SCOPE` in `config.py` does.
+  recording an action. The agent always reads those two, then globs the directory
+  for the rest and reads only what it judges relevant, so new `.md` files extend
+  it — see `rules/README.md` for how to author one. Neither file lists components; `TRIAGE_SCOPE` in `config.py` does.
 - **`prompts/system.md`** holds the standing instructions: output format, the
   read-only mandate, when to reach for Searchfox versus reading a file, and how to use
   the in-tree documentation. It names no component: the component index and the

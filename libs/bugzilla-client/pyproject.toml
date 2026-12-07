@@ -1,0 +1,25 @@
+[project]
+name = "bugzilla-client"
+dynamic = ["version"]
+description = "Small shared Bugzilla REST client (httpx-based)"
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.26.0",
+    "pydantic-settings>=2.1.0",
+    "tenacity>=9.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "VERSION"
+pattern = "(?P<version>.+)"
+
+[tool.hatch.build.targets.wheel]
+packages = ["bugzilla_client"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
