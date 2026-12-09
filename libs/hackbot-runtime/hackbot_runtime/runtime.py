@@ -168,17 +168,6 @@ def _finish(ctx: HackbotContext, outcome: object) -> int:
         log.exception("Failed to publish summary.json")
         return 1 if exit_code == 0 else exit_code
 
-    if ctx.uploader is None:
-        log.info(
-            "RESULTS_POLICY_URL not configured; wrote summary to %s.",
-            ctx.run_artifacts_dir / _SUMMARY_NAME,
-        )
-
-    try:
-        ctx.actions.publish_attachments()
-    except Exception:
-        log.exception("Failed to publish action attachments")
-
     try:
         _publish_log(ctx)
     except Exception:
@@ -188,6 +177,12 @@ def _finish(ctx: HackbotContext, outcome: object) -> int:
         ctx.publish_changes()
     except Exception:
         log.exception("Failed to publish source changes")
+
+    if ctx.uploader is None:
+        log.info(
+            "RESULTS_POLICY_URL not configured; wrote summary to %s.",
+            ctx.run_artifacts_dir / _SUMMARY_NAME,
+        )
 
     return exit_code
 
