@@ -22,6 +22,7 @@ class Source(str, Enum):
     phabricator = "phabricator"
     github = "github"
     slack = "slack"
+    bugbot = "bugbot"
 
 
 class IdentityProvider(str, Enum):
@@ -179,6 +180,13 @@ class AutowebcompatReproInputs(AutowebcompatInputs):
 
 class AutowebcompatDiagnosisInputs(AutowebcompatInputs):
     """Inputs for the autowebcompat-diagnosis agent."""
+
+
+class AutowebcompatEtpInputs(AutowebcompatInputs):
+    """Inputs for the autowebcompat-etp agent."""
+
+    # `retest` reruns an old bug with Firefox's ETP exceptions turned off.
+    mode: Literal["investigate", "retest"] = "investigate"
 
 
 class AutowebcompatInterventionInputs(AutowebcompatInputs):

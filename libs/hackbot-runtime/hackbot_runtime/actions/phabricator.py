@@ -22,6 +22,7 @@ from hackbot_runtime.actions.recorder import ActionsRecorder, confirmation
 SUBMIT_PATCH_ACTION_TYPE = "phabricator.submit_patch"
 UPDATE_PATCH_ACTION_TYPE = "phabricator.update_patch"
 ADD_COMMENT_ACTION_TYPE = "phabricator.add_comment"
+MARK_INLINE_COMMENT_DONE_ACTION_TYPE = "phabricator.mark_inline_comment_done"
 
 # Both patch actions submit the working directory's changes as a diff, so
 # anything gated on "this run submits a patch" — today the diff artifact built
@@ -226,6 +227,39 @@ async def add_comment(
     action = recorder.record(
         ADD_COMMENT_ACTION_TYPE,
         {"revision_id": revision_id, "text": text},
+        reasoning=reasoning,
+    )
+    return confirmation(action)
+
+
+@tool
+async def mark_inline_comment_done(
+    recorder: ActionsRecorder,
+    revision_id: Annotated[
+        int,
+        Field(description="Differential revision the comment is on (the D number)."),
+    ],
+    comment_phid: Annotated[
+        str,
+        Field(
+            description=(
+                "The 'comment_phid' of the inline comment, as returned by "
+                "get_revision_comments."
+            )
+        ),
+    ],
+    reasoning: Annotated[
+        str, Field(description="Why this comment is done (for audit log).")
+    ],
+) -> str:
+    """Record marking an inline comment on a Phabricator revision as done.
+
+    Recorded into the run summary for human review; nothing is changed on
+    Phabricator during the run.
+    """
+    action = recorder.record(
+        MARK_INLINE_COMMENT_DONE_ACTION_TYPE,
+        {"revision_id": revision_id, "comment_phid": comment_phid},
         reasoning=reasoning,
     )
     return confirmation(action)
