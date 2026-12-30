@@ -214,7 +214,7 @@ def test_redeploying_the_same_images_is_a_no_op(cloud: FakeCloud) -> None:
 
 def test_an_older_build_does_not_replace_a_newer_one(cloud: FakeCloud) -> None:
     ship(cloud, 2, created="2026-10-09T12:00:00Z")
-    with pytest.raises(DeployError, match="--force"):
+    with pytest.raises(DeployError, match="already runs an image"):
         ship(cloud, 1, created="2026-10-09T11:00:00Z")
     assert (
         ship(cloud, 1, created="2026-10-09T11:00:00Z", force=True).action == "deployed"
@@ -376,7 +376,7 @@ def test_service_redeploy_is_a_no_op_and_stale_builds_are_refused(
         ).action
         == "unchanged"
     )
-    with pytest.raises(DeployError, match="--force"):
+    with pytest.raises(DeployError, match="already runs an image"):
         deploy_service(
             services, "hackbot-api", DEV, api_image(services, 1, "2026-10-09T11:00:00Z")
         )
@@ -1091,36 +1091,6 @@ def test_a_promotion_carries_the_shape() -> None:
 
     assert result.action == "deployed"
     assert cloud.record(STAGE, "agents/bug-fix")["shape"] == SHAPE2
-
-
-def test_deploy_cli_records_the_checkouts_shape(tmp_path, monkeypatch) -> None:
-    cloud = FakeCloud()
-    monkeypatch.setattr(cli, "GoogleCloud", lambda: cloud)
-    monkeypatch.setenv("HACKBOT_DEPLOY_ACTOR", "test")
-    write_agent(tmp_path, "bug-fix", "1.0.0", broker=True)
-    shape = release.agent_shape(tmp_path, "bug-fix")
-    digest = config_hash("bug-fix", shape)
-    agent = cloud.build(image("bug-fix-agent", 1), digest)
-    broker = cloud.build(image("bug-fix-broker", 1), digest)
-
-    with pytest.raises(SystemExit) as exit_:
-        cli.main(
-            [
-                "deploy",
-                "agents/bug-fix",
-                "--env",
-                "dev",
-                "--agent-image",
-                agent,
-                "--broker-image",
-                broker,
-                "--root",
-                str(tmp_path),
-            ]
-        )
-
-    assert exit_.value.code == 0
-    assert cloud.record(DEV, "agents/bug-fix")["shape"] == shape
 
 
 # --- Something new, from its first release to a rollback ----------------------

@@ -243,13 +243,13 @@ def _refuse_stale(
     force: bool,
 ) -> None:
     # Builds aren't serialised, so an older build can finish last. Don't let
-    # it replace a newer one, unless that's the point (a rollback, or --force).
+    # it replace a newer one, unless that's the point (a rollback or a forced deployment).
     if rollback or force or not current or not created or not current.get("created"):
         return
     if created < current["created"]:
         raise DeployError(
             f"{name} in {env.name} already runs an image built at {current['created']}; "
-            f"this one was built at {created}. Use --force to deploy it anyway."
+            f"this one was built at {created}."
         )
 
 

@@ -345,65 +345,6 @@ def spacelift_apply(
     spacelift.apply(spacelift.target(stack, api_key_id), timeout_seconds=timeout)
 
 
-@app.command("deploy")
-def deploy_(
-    name: Name,
-    env: EnvOption,
-    image: Annotated[
-        str | None, typer.Option(help="A service's image, …@sha256:….")
-    ] = None,
-    agent_image: Annotated[
-        str | None, typer.Option(help="An agent's image, …@sha256:….")
-    ] = None,
-    broker_image: Annotated[
-        str | None, typer.Option(help="An agent's broker image, …@sha256:….")
-    ] = None,
-    force: Annotated[
-        bool, typer.Option(help="Deploy even if a newer build is already running.")
-    ] = False,
-    dry_run: DryRun = False,
-    root: Root = Path("."),
-) -> None:
-    """Record images for an environment; its next Terraform apply puts them on.
-
-    An agent is recorded with its shape from this checkout's hackbot.toml,
-    which must be the shape its images were built for. Run spacelift-apply
-    (or let the environment's next apply run) afterwards.
-    """
-    kind, short = deploy.split_id(name)
-    cloud = GoogleCloud()
-    common = {"force": force, "dry_run": dry_run, "actor": _actor(cloud)}
-    if kind == deploy.SERVICES:
-        if agent_image or broker_image:
-            raise deploy.DeployError(
-                f"{name} is a service: use --image, not --agent-image/--broker-image"
-            )
-        if not image:
-            raise deploy.DeployError(f"{name} is a service: --image is required")
-        result = deploy.deploy_service(
-            cloud, short, deploy.ENVIRONMENTS[env], image, **common
-        )
-    else:
-        if image:
-            raise deploy.DeployError(
-                f"{name} is an agent: use --agent-image (and --broker-image), not --image"
-            )
-        if not agent_image:
-            raise deploy.DeployError(f"{name} is an agent: --agent-image is required")
-        images = {"agent": agent_image}
-        if broker_image:
-            images["broker"] = broker_image
-        result = deploy.deploy_agent(
-            cloud,
-            short,
-            deploy.ENVIRONMENTS[env],
-            images,
-            shape=release.agent_shape(root, short),
-            **common,
-        )
-    _report(result)
-
-
 @app.command()
 def rollback(
     name: Name,
