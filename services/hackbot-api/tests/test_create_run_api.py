@@ -535,6 +535,40 @@ def test_a_run_on_a_runner_goes_to_its_job(client, db, triggered, registry_state
     assert db.added.inputs["runner"] == "big"
 
 
+def test_cloud_run_uses_the_selected_runners_timeout(
+    client, monkeypatch, registry_state
+):
+    monkeypatch.setitem(
+        AGENT_REGISTRY,
+        "bug-fix",
+        replace(AGENT_REGISTRY["bug-fix"], execution_timeout_seconds=1800),
+    )
+    registry_state["runners"]["default"]["timeout_seconds"] = 1800
+    registry_state["runners"]["big"]["timeout_seconds"] = 7200
+    seen = {}
+
+    async def fake_policy(run_id, timeout_seconds):
+        seen["policy"] = timeout_seconds
+        return {"url": "https://upload.example/", "fields": {"key": "v"}}
+
+    def capture(**kwargs):
+        seen["mint"] = kwargs["timeout_seconds"]
+        return {}
+
+    async def fake_trigger(job_name, env, timeout_seconds, broker_env=None):
+        seen["execution"] = timeout_seconds
+        return "projects/p/locations/l/jobs/j/executions/e"
+
+    monkeypatch.setattr(gcs, "generate_results_policy", fake_policy)
+    monkeypatch.setattr(bugzilla_proxy_token, "broker_env_for", capture)
+    monkeypatch.setattr(jobs, "trigger_execution", fake_trigger)
+
+    resp = client.post("/agents/bug-fix/runs", json={"bug_id": 1, "runner": "big"})
+
+    assert resp.status_code == 201, resp.text
+    assert seen == {"policy": 7200, "mint": 7200, "execution": 7200}
+
+
 def test_a_runner_the_agent_lacks_is_refused_before_a_run_exists(
     client, db, triggered, registry_state
 ):

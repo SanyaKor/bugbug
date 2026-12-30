@@ -161,6 +161,7 @@ async def create_run(
     job_name = runner_job_name(agent, inputs.runner)
     input_env = (agent.build_env or model_to_env)(inputs)
     batch_spec = None
+    runner_timeout = None
     if inputs.runner != DEFAULT_RUNNER:
         deployed = await registry.deployed_runner(agent.name, inputs.runner)
         if deployed is None:
@@ -168,6 +169,7 @@ async def create_run(
                 status_code=422,
                 detail=f"{agent.name} has no runner {inputs.runner!r}",
             )
+        runner_timeout = deployed.get("timeout_seconds")
         if deployed["runtime"] == "cloud_batch":
             batch_spec = await registry.batch_job_spec(agent.name, inputs.runner)
             if batch_spec is None:
@@ -277,7 +279,8 @@ async def create_run(
             )
         else:
             timeout = (
-                agent.execution_timeout_seconds
+                runner_timeout
+                or agent.execution_timeout_seconds
                 or settings.job_execution_timeout_seconds
             )
         policy = await gcs.generate_results_policy(str(run_id), timeout)
