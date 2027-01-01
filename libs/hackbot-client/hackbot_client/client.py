@@ -34,9 +34,9 @@ class HackbotClient:
     def __init__(
         self,
         base_url: str = "https://hackbot-api.moz.tools",
-        api_key: str = "",
-        key_file: str = "",
-        audience: str = "",
+        api_key: str | None = None,
+        key_file: str | None = None,
+        audience: str | None = None,
         timeout_seconds: float = 30.0,
     ) -> None:
         """Initialize the client.

@@ -361,7 +361,8 @@ async def test_apply_actions_rejects_a_success_response_that_is_not_json(monkeyp
         await _client().apply_actions(RUN_ID)
 
 
-async def test_trigger_run_with_service_account_auth(monkeypatch):
+@pytest.mark.parametrize("api_key", [None, ""])
+async def test_trigger_run_with_service_account_auth(monkeypatch, api_key):
     """Client mints a Bearer token from the key file for the given audience."""
     captured = _capture_post(
         monkeypatch,
@@ -393,9 +394,50 @@ async def test_trigger_run_with_service_account_auth(monkeypatch):
         mock_from_service_account_file,
     )
 
-    client = _client(api_key="", key_file="/path/key.json", audience="hackbot-audience")
+    client = _client(
+        api_key=api_key, key_file="/path/key.json", audience="hackbot-audience"
+    )
     await client.trigger_run("bug-fix", {"bug_id": 1234})
 
     assert captured["filename"] == "/path/key.json"
     assert captured["audience"] == "hackbot-audience"
+    assert captured["headers"] == {"Authorization": "Bearer fake.jwt.token"}
+
+
+async def test_trigger_run_with_metadata_auth(monkeypatch):
+    """Client uses the metadata server and defaults the audience to the base URL."""
+    captured = _capture_post(
+        monkeypatch,
+        httpx.Response(
+            201,
+            json={"run_id": RUN_ID, "agent": "bug-fix", "status": "pending"},
+        ),
+    )
+
+    class _FakeCredentials:
+        token = None
+
+        def refresh(self, request):
+            self.token = "fake.jwt.token"
+
+    def mock_id_token_credentials(
+        request, target_audience, use_metadata_identity_endpoint
+    ):
+        captured.update(
+            audience=target_audience,
+            use_metadata_identity_endpoint=use_metadata_identity_endpoint,
+        )
+        return _FakeCredentials()
+
+    monkeypatch.setattr(
+        client_module.compute_engine,
+        "IDTokenCredentials",
+        mock_id_token_credentials,
+    )
+
+    client = HackbotClient(base_url="https://hackbot.example/")
+    await client.trigger_run("bug-fix", {"bug_id": 1234})
+
+    assert captured["audience"] == "https://hackbot.example"
+    assert captured["use_metadata_identity_endpoint"] is True
     assert captured["headers"] == {"Authorization": "Bearer fake.jwt.token"}
